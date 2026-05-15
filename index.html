@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Articles, Requests & Team</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            brand: {
+              dark: '#1A3C34',
+              orange: '#C0562F',
+              'orange-hover': '#A04625',
+              gold: '#E5B044',
+              bg: '#F3EFE8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'DM Sans', sans-serif; background: #FFFFFF; color: #1F1F1F; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+
+    .card-lift {
+      transition: transform 500ms ease-out, box-shadow 500ms ease-out;
+    }
+    .card-lift:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.08);
+    }
+
+    .img-zoom img {
+      transition: transform 700ms ease;
+    }
+    .img-zoom:hover img {
+      transform: scale(1.05);
+    }
+
+    .fade-up {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 600ms ease-out, transform 600ms ease-out;
+    }
+    .fade-up.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1A3C34;
+      color: #fff;
+      padding: 14px 24px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      z-index: 9999;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 300ms, transform 300ms;
+      pointer-events: none;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Filter chip active */
+    .filter-chip {
+      transition: all 200ms ease;
+    }
+    .filter-chip.active {
+      background: #1A3C34;
+      color: #fff;
+      border-color: #1A3C34;
+    }
+    .filter-chip:not(.active):hover {
+      background: #f3f4f6;
+      border-color: #d1d5db;
+    }
+
+    /* Pagination */
+    .page-btn {
+      transition: all 200ms ease;
+    }
+    .page-btn.active {
+      background: #1A3C34;
+      color: #fff;
+      border-color: #1A3C34;
+    }
+    .page-btn:not(.active):hover {
+      background: #f3f4f6;
+    }
+    .page-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* Card enter animation */
+    .card-enter {
+      animation: cardFadeIn 400ms ease-out forwards;
+    }
+    @keyframes cardFadeIn {
+      from { opacity: 0; transform: translateY(16px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Navigation -->
+  <header class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100">
+    <div class="max-w-[1800px] mx-auto px-6 md:px-12 py-4 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-2 group">
+        <div class="w-9 h-9 rounded-full bg-brand-dark flex items-center justify-center">
+          <span class="text-white font-bold text-sm">D</span>
+        </div>
+        <span class="text-lg font-semibold tracking-tight text-gray-900">Dashboard</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-8">
+        <a href="#articles" class="text-sm font-medium text-gray-500 hover:text-black transition-colors">Articles</a>
+        <a href="#requests" class="text-sm font-medium text-gray-500 hover:text-black transition-colors">Requests</a>
+        <a href="#team" class="text-sm font-medium text-gray-500 hover:text-black transition-colors">Team</a>
+      </nav>
+      <div class="flex items-center gap-3">
+        <button onclick="showToast('Notifications are up to date')" class="relative w-10 h-10 rounded-full bg-gray-50 hover:bg-gray-100 flex items-center justify-center transition-colors">
+          <i data-lucide="bell" class="w-4 h-4 text-gray-600"></i>
+          <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-orange rounded-full"></span>
+        </button>
+        <div class="w-9 h-9 rounded-full overflow-hidden border-2 border-brand-dark/20">
+          <img src="https://picsum.photos/seed/avatar-main/80/80.jpg" alt="User" class="w-full h-full object-cover" />
+        </div>
+        <button id="mobileMenuBtn" class="md:hidden w-10 h-10 rounded-full bg-gray-50 hover:bg-gray-100 flex items-center justify-center transition-colors">
+          <i data-lucide="menu" class="w-5 h-5 text-gray-700"></i>
+        </button>
+      </div>
+    </div>
+    <div id="mobileMenu" class="md:hidden hidden border-t border-gray-100 bg-white px-6 py-4 space-y-3">
+      <a href="#articles" class="block text-sm font-medium text-gray-700 py-2">Articles</a>
+      <a href="#requests" class="block text-sm font-medium text-gray-700 py-2">Requests</a>
+      <a href="#team" class="block text-sm font-medium text-gray-700 py-2">Team</a>
+    </div>
+  </header>
+
+  <main class="max-w-[1800px] mx-auto px-6 md:px-10 lg:px-12 pt-8 md:pt-12 pb-20">
+
+    <!-- Page Title -->
+    <div class="fade-up mb-10 md:mb-14">
+      <h1 class="font-serif text-4xl md:text-5xl lg:text-6xl font-semibold tracking-tight text-gray-900">Articles</h1>
+      <p class="mt-3 text-base md:text-lg text-gray-500 max-w-xl">Explore our latest illustrated articles and creative resources curated for you.</p>
+    </div>
+
+    <!-- ============ FILTER BAR ============ -->
+    <section id="articles" class="mb-6">
+      <div class="fade-up flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+        <!-- Filter Chips -->
+        <div class="flex flex-wrap items-center gap-2" id="filterBar">
+          <button class="filter-chip active inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 text-sm font-medium" data-filter="all">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i> All
+          </button>
+          <button class="filter-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 text-sm font-medium text-gray-600" data-filter="illustration">
+            <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> Illustration
+          </button>
+          <button class="filter-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 text-sm font-medium text-gray-600" data-filter="methods">
+            <i data-lucide="cpu" class="w-3.5 h-3.5"></i> Methods
+          </button>
+          <button class="filter-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 text-sm font-medium text-gray-600" data-filter="space">
+            <i data-lucide="rocket" class="w-3.5 h-3.5"></i> Space
+          </button>
+          <button class="filter-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 text-sm font-medium text-gray-600" data-filter="3d">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i> 3D Art
+          </button>
+          <button class="filter-chip inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-200 text-sm font-medium text-gray-600" data-filter="nature">
+            <i data-lucide="leaf" class="w-3.5 h-3.5"></i> Nature
+          </button>
+        </div>
+
+        <!-- Search -->
+        <div class="relative w-full sm:w-64">
+          <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"></i>
+          <input id="searchInput" type="text" placeholder="Search articles…" class="w-full pl-10 pr-4 py-2.5 rounded-full border border-gray-200 text-sm focus:outline-none focus:border-brand-dark/40 focus:ring-2 focus:ring-brand-dark/10 transition-all" />
+        </div>
+      </div>
+
+      <!-- Result count -->
+      <p class="text-sm text-gray-400 mb-6" id="resultCount">Showing 10 articles</p>
+
+      <!-- ============ ARTICLE CARDS GRID ============ -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8" id="cardsGrid">
+        <!-- Cards injected by JS -->
+      </div>
+
+      <!-- Empty state -->
+      <div id="emptyState" class="hidden py-20 text-center">
+        <div class="w-16 h-16 rounded-full bg-gray-50 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="search-x" class="w-7 h-7 text-gray-300"></i>
+        </div>
+        <p class="text-lg font-semibold text-gray-900 mb-1">No articles found</p>
+        <p class="text-sm text-gray-400">Try adjusting your filters or search query.</p>
+      </div>
+
+      <!-- ============ PAGINATION ============ -->
+      <div class="mt-10 flex flex-col sm:flex-row items-center justify-between gap-4" id="paginationWrapper">
+        <p class="text-sm text-gray-400" id="pageInfo">Page 1 of 2</p>
+        <div class="flex items-center gap-1.5" id="paginationControls">
+          <!-- Pagination buttons injected by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BOTTOM: REQUESTS + TEAM ============ -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mt-16 md:mt-24">
+
+      <!-- REQUESTS SECTION -->
+      <section id="requests" class="fade-up">
+        <div class="rounded-2xl bg-white border border-gray-100 overflow-hidden">
+          <div class="px-6 md:px-8 py-6 border-b border-gray-50 flex items-center justify-between">
+            <div>
+              <h2 class="text-xl md:text-2xl font-semibold tracking-tight text-gray-900">Request</h2>
+              <p class="text-sm text-gray-400 mt-1">Pending budget requests</p>
+            </div>
+            <button onclick="showToast('New request form coming soon!')" class="w-10 h-10 rounded-full bg-brand-dark text-white flex items-center justify-center hover:bg-brand-dark/90 transition-colors">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <div class="divide-y divide-gray-50">
+            <div class="px-6 md:px-8 py-5 flex items-center justify-between hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="showToast('Viewing design assets request')">
+              <div class="flex items-center gap-4">
+                <div class="w-10 h-10 rounded-xl bg-brand-dark/5 flex items-center justify-center"><i data-lucide="palette" class="w-5 h-5 text-brand-dark"></i></div>
+                <div><p class="text-sm font-semibold text-gray-900">Design assets</p><p class="text-xs text-gray-400 mt-0.5">Submitted 2 days ago</p></div>
+              </div>
+              <div class="text-right"><p class="text-sm font-semibold text-gray-900">$2,450.00</p><span class="inline-flex items-center gap-1 text-xs font-medium text-green-600"><i data-lucide="trending-up" class="w-3 h-3"></i> +12.5%</span></div>
+            </div>
+            <div class="px-6 md:px-8 py-5 flex items-center justify-between hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="showToast('Viewing software license request')">
+              <div class="flex items-center gap-4">
+                <div class="w-10 h-10 rounded-xl bg-brand-orange/5 flex items-center justify-center"><i data-lucide="monitor" class="w-5 h-5 text-brand-orange"></i></div>
+                <div><p class="text-sm font-semibold text-gray-900">Software license</p><p class="text-xs text-gray-400 mt-0.5">Submitted 5 days ago</p></div>
+              </div>
+              <div class="text-right"><p class="text-sm font-semibold text-gray-900">$890.00</p><span class="inline-flex items-center gap-1 text-xs font-medium text-red-500"><i data-lucide="trending-down" class="w-3 h-3"></i> -3.2%</span></div>
+            </div>
+            <div class="px-6 md:px-8 py-5 flex items-center justify-between hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="showToast('Viewing conference travel request')">
+              <div class="flex items-center gap-4">
+                <div class="w-10 h-10 rounded-xl bg-brand-gold/10 flex items-center justify-center"><i data-lucide="plane" class="w-5 h-5 text-brand-gold"></i></div>
+                <div><p class="text-sm font-semibold text-gray-900">Conference travel</p><p class="text-xs text-gray-400 mt-0.5">Submitted 1 week ago</p></div>
+              </div>
+              <div class="text-right"><p class="text-sm font-semibold text-gray-900">$3,200.00</p><span class="inline-flex items-center gap-1 text-xs font-medium text-green-600"><i data-lucide="trending-up" class="w-3 h-3"></i> +8.0%</span></div>
+            </div>
+            <div class="px-6 md:px-8 py-5 flex items-center justify-between hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="showToast('Viewing team workshop request')">
+              <div class="flex items-center gap-4">
+                <div class="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center"><i data-lucide="users" class="w-5 h-5 text-purple-500"></i></div>
+                <div><p class="text-sm font-semibold text-gray-900">Team workshop</p><p class="text-xs text-gray-400 mt-0.5">Submitted 2 weeks ago</p></div>
+              </div>
+              <div class="text-right"><p class="text-sm font-semibold text-gray-900">$1,750.00</p><span class="inline-flex items-center gap-1 text-xs font-medium text-green-600"><i data-lucide="trending-up" class="w-3 h-3"></i> +5.4%</span></div>
+            </div>
+          </div>
+          <div class="px-6 md:px-8 py-4 border-t border-gray-50 bg-gray-50/30">
+            <div class="flex items-center justify-between"><span class="text-sm text-gray-500">Total pending</span><span class="text-lg font-bold text-gray-900">$8,290.00</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TEAM SECTION -->
+      <section id="team" class="fade-up">
+        <div class="rounded-2xl bg-white border border-gray-100 overflow-hidden">
+          <div class="px-6 md:px-8 py-6 border-b border-gray-50 flex items-center justify-between">
+            <div>
+              <h2 class="text-xl md:text-2xl font-semibold tracking-tight text-gray-900">Team</h2>
+              <p class="text-sm text-gray-400 mt-1">Active members · 6 online</p>
+            </div>
+            <button onclick="showToast('Invite link copied!')" class="text-sm font-medium text-brand-dark hover:text-brand-dark/70 transition-colors flex items-center gap-1.5">
+              <i data-lucide="user-plus" class="w-4 h-4"></i><span class="hidden sm:inline">Invite</span>
+            </button>
+          </div>
+          <div class="p-6 md:p-8 grid grid-cols-2 sm:grid-cols-3 gap-4 md:gap-5">
+            <div class="flex flex-col items-center text-center p-4 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer group" onclick="showToast('Viewing Sarah\'s profile')">
+              <div class="relative mb-3"><img src="https://picsum.photos/seed/sarah-team/120/120.jpg" alt="Sarah" class="w-14 h-14 md:w-16 md:h-16 rounded-full object-cover border-2 border-white shadow-sm group-hover:border-brand-dark/20 transition-colors" /><span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-400 border-2 border-white rounded-full"></span></div>
+              <p class="text-sm font-semibold text-gray-900">Sarah J.</p><p class="text-[11px] text-gray-400 mt-0.5">Lead Designer</p>
+            </div>
+            <div class="flex flex-col items-center text-center p-4 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer group" onclick="showToast('Viewing Alex\'s profile')">
+              <div class="relative mb-3"><img src="https://picsum.photos/seed/alex-team/120/120.jpg" alt="Alex" class="w-14 h-14 md:w-16 md:h-16 rounded-full object-cover border-2 border-white shadow-sm group-hover:border-brand-dark/20 transition-colors" /><span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-400 border-2 border-white rounded-full"></span></div>
+              <p class="text-sm font-semibold text-gray-900">Alex M.</p><p class="text-[11px] text-gray-400 mt-0.5">Illustrator</p>
+            </div>
+            <div class="flex flex-col items-center text-center p-4 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer group" onclick="showToast('Viewing Emma\'s profile')">
+              <div class="relative mb-3"><img src="https://picsum.photos/seed/emma-team/120/120.jpg" alt="Emma" class="w-14 h-14 md:w-16 md:h-16 rounded-full object-cover border-2 border-white shadow-sm group-hover:border-brand-dark/20 transition-colors" /><span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-yellow-400 border-2 border-white rounded-full"></span></div>
+              <p class="text-sm font-semibold text-gray-900">Emma R.</p><p class="text-[11px] text-gray-400 mt-0.5">PM</p>
+            </div>
+            <div class="flex flex-col items-center text-center p-4 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer group" onclick="showToast('Viewing David\'s profile')">
+              <div class="relative mb-3"><img src="https://picsum.photos/seed/david-team/120/120.jpg" alt="David" class="w-14 h-14 md:w-16 md:h-16 rounded-full object-cover border-2 border-white shadow-sm group-hover:border-brand-dark/20 transition-colors" /><span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-400 border-2 border-white rounded-full"></span></div>
+              <p class="text-sm font-semibold text-gray-900">David K.</p><p class="text-[11px] text-gray-400 mt-0.5">3D Artist</p>
+            </div>
+            <div class="flex flex-col items-center text-center p-4 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer group" onclick="showToast('Viewing Mia\'s profile')">
+              <div class="relative mb-3"><img src="https://picsum.photos/seed/mia-team/120/120.jpg" alt="Mia" class="w-14 h-14 md:w-16 md:h-16 rounded-full object-cover border-2 border-white shadow-sm group-hover:border-brand-dark/20 transition-colors" /><span class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-gray-300 border-2 border-white rounded-full"></span></div>
+              <p class="text-sm font-semibold text-gray-900">Mia L.</p><p class="text-[11px] text-gray-400 mt-0.5">Animator</p>
+            </div>
+            <div class="flex flex-col items-center text-center p-4 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer group" onclick="showToast('Add member dialog opening...')">
+              <div class="w-14 h-14 md:w-16 md:h-16 rounded-full border-2 border-dashed border-gray-200 group-hover:border-brand-dark/30 flex items-center justify-center mb-3 transition-colors"><i data-lucide="plus" class="w-5 h-5 text-gray-300 group-hover:text-brand-dark/50 transition-colors"></i></div>
+              <p class="text-sm font-medium text-gray-400 group-hover:text-gray-600 transition-colors">Add</p><p class="text-[11px] text-gray-300 mt-0.5">New member</p>
+            </div>
+          </div>
+          <div class="px-6 md:px-8 py-4 border-t border-gray-50 bg-gray-50/30 flex items-center gap-3">
+            <div class="flex -space-x-2">
+              <img src="https://picsum.photos/seed/mini-1/40/40.jpg" class="w-7 h-7 rounded-full border-2 border-white object-cover" alt="" />
+              <img src="https://picsum.photos/seed/mini-2/40/40.jpg" class="w-7 h-7 rounded-full border-2 border-white object-cover" alt="" />
+              <img src="https://picsum.photos/seed/mini-3/40/40.jpg" class="w-7 h-7 rounded-full border-2 border-white object-cover" alt="" />
+            </div>
+            <p class="text-xs text-gray-400">3 members active now</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-gray-100 bg-gray-50/50">
+    <div class="max-w-[1800px] mx-auto px-6 md:px-12 py-8 flex flex-col md:flex-row items-center justify-between gap-4">
+      <p class="text-sm text-gray-400">&copy; 2025 Dashboard. All rights reserved.</p>
+      <div class="flex items-center gap-6">
+        <a href="#" class="text-sm text-gray-400 hover:text-gray-700 transition-colors">Privacy</a>
+        <a href="#" class="text-sm text-gray-400 hover:text-gray-700 transition-colors">Terms</a>
+        <a href="#" class="text-sm text-gray-400 hover:text-gray-700 transition-colors">Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ==================== DATA ====================
+    const articles = [
+      {
+        id: 1,
+        title: "Dragon drawing",
+        desc: "Learn how to create stunning dragon illustrations with step-by-step techniques and creative insights.",
+        category: "illustration",
+        tag: "Illustration",
+        tagColor: "brand-dark",
+        tagBg: "brand-dark/5",
+        img: "dragon-drawing",
+        link: "https://en.wikipedia.org/wiki/Dragon"
+      },
+      {
+        id: 2,
+        title: "New creation methods",
+        desc: "Discover innovative approaches to digital art creation using modern tools and workflows.",
+        category: "methods",
+        tag: "Methods",
+        tagColor: "brand-orange",
+        tagBg: "brand-orange/5",
+        img: "creation-methods",
+        link: "https://en.wikipedia.org/wiki/Creativity"
+      },
+      {
+        id: 3,
+        title: "Even in outer space",
+        desc: "Explore the cosmos through art — interstellar illustrations that push creative boundaries.",
+        category: "space",
+        tag: "Space",
+        tagColor: "brand-gold",
+        tagBg: "brand-gold/10",
+        img: "outer-space-art",
+        link: "https://en.wikipedia.org/wiki/Outer_space"
+      },
+      {
+        id: 4,
+        title: "3D character sculpting",
+        desc: "Master the art of 3D character sculpting from concept to final render with professional tips.",
+        category: "3d",
+        tag: "3D Art",
+        tagColor: "purple-500",
+        tagBg: "purple-50",
+        img: "3d-sculpt-char",
+        link: "https://en.wikipedia.org/wiki/3D_modeling"
+      },
+      {
+        id: 5,
+        title: "Botanical illustration",
+        desc: "Capture the delicate beauty of plants and flowers through detailed botanical drawing techniques.",
+        category: "nature",
+        tag: "Nature",
+        tagColor: "green-600",
+        tagBg: "green-50",
+        img: "botanical-art",
+        link: "https://en.wikipedia.org/wiki/Botanical_illustration"
+      },
+      {
+        id: 6,
+        title: "Digital portrait mastery",
+        desc: "Create lifelike digital portraits with lighting, shading, and color theory fundamentals.",
+        category: "illustration",
+        tag: "Illustration",
+        tagColor: "brand-dark",
+        tagBg: "brand-dark/5",
+        img: "portrait-digital",
+        link: "https://en.wikipedia.org/wiki/Portrait_painting"
+      },
+      {
+        id: 7,
+        title: "Generative AI workflows",
+        desc: "Blend AI generation with manual artistry — new hybrid methods for modern creators.",
+        category: "methods",
+        tag: "Methods",
+        tagColor: "brand-orange",
+        tagBg: "brand-orange/5",
+        img: "ai-workflow-gen",
+        link: "https://en.wikipedia.org/wiki/Generative_artificial_intelligence"
+      },
+      {
+        id: 8,
+        title: "Nebula painting guide",
+        desc: "Paint breathtaking nebula scenes with acrylics and digital tools — a complete walkthrough.",
+        category: "space",
+        tag: "Space",
+        tagColor: "brand-gold",
+        tagBg: "brand-gold/10",
+        img: "nebula-painting",
+        link: "https://en.wikipedia.org/wiki/Nebula"
+      },
+      {
+        id: 9,
+        title: "Low-poly 3D worlds",
+        desc: "Build charming low-poly environments for games and animations using Blender and Maya.",
+        category: "3d",
+        tag: "3D Art",
+        tagColor: "purple-500",
+        tagBg: "purple-50",
+        img: "lowpoly-3d-world",
+        link: "https://en.wikipedia.org/wiki/Low_poly"
+      },
+      {
+        id: 10,
+        title: "Ocean watercolor series",
+        desc: "Depict the movement and mood of the ocean through expressive watercolor painting sessions.",
+        category: "nature",
+        tag: "Nature",
+        tagColor: "green-600",
+        tagBg: "green-50",
+        img: "ocean-watercolor",
+        link: "https://en.wikipedia.org/wiki/Watercolor_painting"
+      }
+    ];
+
+    // ==================== STATE ====================
+    const CARDS_PER_PAGE = 6;
+    let currentFilter = 'all';
+    let currentSearch = '';
+    let currentPage = 1;
+
+    // ==================== DOM REFS ====================
+    const cardsGrid = document.getElementById('cardsGrid');
+    const emptyState = document.getElementById('emptyState');
+    const resultCount = document.getElementById('resultCount');
+    const pageInfo = document.getElementById('pageInfo');
+    const paginationControls = document.getElementById('paginationControls');
+    const paginationWrapper = document.getElementById('paginationWrapper');
+    const filterBar = document.getElementById('filterBar');
+    const searchInput = document.getElementById('searchInput');
+
+    // ==================== FILTER + SEARCH ====================
+    function getFilteredArticles() {
+      return articles.filter(a => {
+        const matchFilter = currentFilter === 'all' || a.category === currentFilter;
+        const matchSearch = a.title.toLowerCase().includes(currentSearch.toLowerCase()) ||
+                            a.desc.toLowerCase().includes(currentSearch.toLowerCase());
+        return matchFilter && matchSearch;
+      });
+    }
+
+    // ==================== RENDER CARDS ====================
+    function renderCards() {
+      const filtered = getFilteredArticles();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / CARDS_PER_PAGE));
+
+      // Clamp currentPage
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const start = (currentPage - 1) * CARDS_PER_PAGE;
+      const pageItems = filtered.slice(start, start + CARDS_PER_PAGE);
+
+      // Result count
+      resultCount.textContent = filtered.length === 0
+        ? 'No articles found'
+        : `Showing ${filtered.length} article${filtered.length > 1 ? 's' : ''}`;
+
+      // Empty state
+      if (filtered.length === 0) {
+        cardsGrid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        paginationWrapper.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      paginationWrapper.classList.remove('hidden');
+
+      // Build cards HTML
+      cardsGrid.innerHTML = pageItems.map((article, i) => `
+        <a href="${article.link}" target="_blank" rel="noopener noreferrer"
+           class="card-enter card-lift rounded-2xl overflow-hidden bg-white border border-gray-100 group block"
+           style="animation-delay: ${i * 80}ms"
+           title="Open '${article.title}' in new tab">
+          <div class="img-zoom overflow-hidden aspect-[4/3] bg-gray-50">
+            <img src="https://picsum.photos/seed/${article.img}/600/450.jpg" alt="${article.title}" class="w-full h-full object-cover" loading="lazy" />
+          </div>
+          <div class="p-5 md:p-6">
+            <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-${article.tagColor} bg-${article.tagBg} px-2.5 py-1 rounded-full mb-3">${article.tag}</span>
+            <h3 class="text-lg md:text-xl font-semibold tracking-tight text-gray-900 mb-2 group-hover:text-brand-dark transition-colors flex items-center gap-2">
+              ${article.title}
+              <i data-lucide="external-link" class="w-3.5 h-3.5 text-gray-300 group-hover:text-brand-dark/50 transition-colors"></i>
+            </h3>
+            <p class="text-sm text-gray-500 leading-relaxed">${article.desc}</p>
+          </div>
+        </a>
+      `).join('');
+
+      // Re-init Lucide icons for new cards
+      lucide.createIcons();
+
+      // Page info
+      pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+
+      // Pagination controls
+      renderPagination(totalPages);
+    }
+
+    // ==================== RENDER PAGINATION ====================
+    function renderPagination(totalPages) {
+      let html = '';
+
+      // Prev button
+      html += `<button class="page-btn w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-600" 
+                  onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
+               </button>`;
+
+      // Page numbers
+      for (let p = 1; p <= totalPages; p++) {
+        html += `<button class="page-btn w-10 h-10 rounded-full border border-gray-200 text-sm font-semibold ${p === currentPage ? 'active' : 'text-gray-600'}"
+                    onclick="goToPage(${p})">${p}</button>`;
+      }
+
+      // Next button
+      html += `<button class="page-btn w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-600"
+                  onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>
+                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
+               </button>`;
+
+      paginationControls.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    // ==================== PAGE NAVIGATION ====================
+    function goToPage(page) {
+      const filtered = getFilteredArticles();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / CARDS_PER_PAGE));
+      if (page < 1 || page > totalPages) return;
+      currentPage = page;
+      renderCards();
+      // Scroll to articles top
+      document.getElementById('articles').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ==================== FILTER CHIP CLICK ====================
+    filterBar.addEventListener('click', (e) => {
+      const chip = e.target.closest('.filter-chip');
+      if (!chip) return;
+
+      filterBar.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+
+      currentFilter = chip.dataset.filter;
+      currentPage = 1;
+      renderCards();
+    });
+
+    // ==================== SEARCH INPUT ====================
+    let searchDebounce;
+    searchInput.addEventListener('input', (e) => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => {
+        currentSearch = e.target.value.trim();
+        currentPage = 1;
+        renderCards();
+      }, 250);
+    });
+
+    // ==================== INIT ====================
+    renderCards();
+
+    // ==================== MOBILE MENU ====================
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+    let menuOpen = false;
+    mobileMenuBtn.addEventListener('click', () => {
+      menuOpen = !menuOpen;
+      mobileMenu.classList.toggle('hidden', !menuOpen);
+    });
+    mobileMenu.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => {
+        menuOpen = false;
+        mobileMenu.classList.add('hidden');
+      });
+    });
+
+    // ==================== TOAST ====================
+    let toastTimer;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    // ==================== FADE-UP OBSERVER ====================
+    const fadeEls = document.querySelectorAll('.fade-up');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry, index) => {
+        if (entry.isIntersecting) {
+          setTimeout(() => entry.target.classList.add('visible'), index * 100);
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+    fadeEls.forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>
